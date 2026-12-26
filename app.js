@@ -1241,7 +1241,7 @@
     $('suRepoN').textContent = GH.unprotected ? plural(GH.unprotected, 'item') : '';
     $('suWarn').hidden = !GH.unprotected;
     document.querySelector(`input[name=suSrc][value=${GH.unprotected ? 'repo' : 'file'}]`).checked = true;
-    $('suFileInfo').textContent = ''; SETUP.items = null;
+    $('suFileInfo').textContent = 'No file chosen'; $('suFile').value = ''; SETUP.items = null;
     $('suMsg').textContent = '';
     $('suForm').hidden = false; $('suDone').hidden = true;
     $('setup').showModal();
@@ -1249,7 +1249,7 @@
   async function suReadFile() {
     const f = $('suFile').files[0];
     SETUP.items = null;
-    if (!f) { $('suFileInfo').textContent = ''; return; }
+    if (!f) { $('suFileInfo').textContent = 'No file chosen'; return; }
     try {
       const data = JSON.parse(await f.text());
       const items = (data && Array.isArray(data.items) ? data.items : []).filter((it) => it && it.id && it.name);
@@ -1445,6 +1445,7 @@
     $('devName').addEventListener('input', () => LS.set('lim.devname', $('devName').value.slice(0, 80)));
     $('devCopy').addEventListener('click', () => copyText(requestMessage(), 'Request'));
     $('devCheck').addEventListener('click', devCheckNow);
+    $('suPick').addEventListener('click', () => $('suFile').click());
     $('suFile').addEventListener('change', suReadFile);
     $('suGo').addEventListener('click', suGo);
     $('suCopy').addEventListener('click', () => copyText($('suCode').textContent, 'Owner code'));

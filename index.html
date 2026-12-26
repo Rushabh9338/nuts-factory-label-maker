@@ -383,7 +383,9 @@ table.prev th{font-size:12px;color:var(--mute);font-weight:600}
 
 <style>
 .radio{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:1px solid var(--line);border-radius:12px;margin:8px 0;color:var(--ink)}
-.radio input{width:20px;height:20px;margin-top:2px;accent-color:var(--apr)}
+.radio input[type=radio]{width:20px;height:20px;margin-top:2px;flex:none;accent-color:var(--apr)}
+.pick{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin:-2px 0 10px 42px}
+.pick .src{margin:0}
 .radio span small{display:block;color:var(--mute);font-size:13px}
 .warn{background:light-dark(#fff1e4,#3a2414);border-radius:10px;padding:10px 12px;font-size:14px;color:var(--ink);margin:8px 0}
 .bigcode{font:700 clamp(20px,3.4vw,28px)/1.2 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.04em;background:var(--bg);border-radius:12px;padding:16px;text-align:center;margin:12px 0;user-select:all;overflow-wrap:anywhere}
@@ -405,7 +407,8 @@ table.prev th{font-size:12px;color:var(--mute);font-weight:600}
     <label class="fld">GitHub access key (fine-grained personal access token)<input id="suToken" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_…"></label>
     <p class="src" style="margin:0 0 4px">Start the protected library with:</p>
     <label class="radio" id="suHasRepo"><input type="radio" name="suSrc" value="repo"><span>The unprotected library already in this repository <small id="suRepoN"></small></span></label>
-    <label class="radio"><input type="radio" name="suSrc" value="file"><span>A library backup file from this computer <small>The .json backup file. Choose it here; don’t upload it to GitHub.</small><input type="file" id="suFile" accept=".json,application/json" style="margin-top:8px"><small id="suFileInfo"></small></span></label>
+    <label class="radio"><input type="radio" name="suSrc" value="file"><span>A library backup file from this computer <small>The .json backup file. Choose it here; don’t upload it to GitHub.</small></span></label>
+    <div class="pick"><button class="btn" type="button" id="suPick">Choose backup file…</button><span class="src" id="suFileInfo">No file chosen</span><input type="file" id="suFile" accept=".json,application/json" hidden></div>
     <label class="radio"><input type="radio" name="suSrc" value="empty"><span>Nothing for now <small>Add items later from your Word files.</small></span></label>
     <p class="warn" id="suWarn" hidden>The unprotected library.json stays readable in this repository’s history. For full protection, start a new repository without that file and set it up from the backup file instead.</p>
     <p class="src" id="suMsg" role="status" aria-live="polite"></p>
