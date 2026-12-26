@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Label and ingredients maker</title>
+<!-- Only needed on a custom domain: put the repository that holds library.json here, e.g. content="your-username/label-maker" -->
+<meta name="library-repo" content="">
+<script>if(/\.github\.io$/i.test(location.hostname)||(document.querySelector('meta[name="library-repo"]')||{}).content)document.documentElement.classList.add('locked')</script>
+<meta name="claude:search" content="A store tool for bin labels and ingredient cards. Upload Word files of product labels and ingredient lists, search the saved library, tick which items need a label or ingredients, edit the text, and create an editable Word document laid out to save paper. It shows a live preview of the printed sheets with dashed cut lines, like a label sheet maker or price tag printer. Access can be limited to approved computers.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f2ebe0,#14100c);--panel:light-dark(#fff,#1f1812);--ink:light-dark(#22160e,#f2e9de);--mute:light-dark(#6c5949,#b6a594);--line:light-dark(#e2d6c5,#3a2d22);--wal:light-dark(#3b2416,#0d0905);--wal-ink:#f7ecdf;--pis:light-dark(#6f9433,#a9cd68);--pis-bg:light-dark(#e6f0d3,#2b3818);--apr:light-dark(#d9661a,#f08c3c);--warn:light-dark(#a33b1c,#ff9f7a);--sheet:#fff;--shadow:light-dark(0 1px 3px rgba(59,36,22,.18),0 1px 3px rgba(0,0,0,.6))}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,"Helvetica Neue",Arial,sans-serif;overflow-x:clip}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--apr);outline-offset:2px}
+.btn{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--panel);font-weight:600;display:inline-flex;align-items:center;gap:8px}
+.btn.primary{background:var(--apr);border-color:var(--apr);color:#fff}
+.btn.quiet{border-color:transparent;background:transparent}
+.btn:disabled{opacity:.5;cursor:default}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:var(--wal);color:var(--wal-ink);padding:18px clamp(16px,3vw,32px) 16px}
+.hrow{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:flex-end;justify-content:space-between;max-width:1600px;margin:0 auto}
+h1{font-size:clamp(26px,3.4vw,40px);line-height:1.05;font-weight:800;margin:0;letter-spacing:-.01em}
+#status{margin:6px 0 0;color:#d9c7b3;font-size:15px}
+.hacts{display:flex;flex-wrap:wrap;gap:8px}
+header .btn{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.25);color:var(--wal-ink)}
+header .btn.primary{background:var(--apr);border-color:var(--apr);color:#fff}
+.menu{position:relative}
+.menu-pop{position:absolute;right:0;top:calc(100% + 6px);background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.25);padding:6px;z-index:30;min-width:240px;display:none}
+.menu-pop.open{display:block}
+.menu-pop button{display:block;width:100%;text-align:left;min-height:44px;padding:8px 12px;border:0;background:none;border-radius:8px}
+.menu-pop button:hover{background:var(--bg)}
+</style>
+<header>
+  <div class="hrow">
+    <div>
+      <h1>Label &amp; ingredients maker</h1>
+      <p id="status">Opening your library…</p>
+    </div>
+    <div class="hacts">
+      <button class="btn primary" id="upBtn" type="button">Upload Word files</button>
+      <button class="btn" id="newBtn" type="button">New item</button>
+      <div class="menu">
+        <button class="btn" id="moreBtn" type="button" aria-haspopup="true" aria-expanded="false">More</button>
+        <div class="menu-pop" id="morePop" role="menu">
+          <button type="button" id="accBtn" role="menuitem" hidden>Approved computers</button>
+          <button type="button" id="ghCheck" role="menuitem" hidden>Check for library updates</button>
+          <button type="button" id="ghConn" role="menuitem" hidden>Connect this computer to edit</button>
+          <button type="button" id="bkSave" role="menuitem">Download library backup (.json)</button>
+          <button type="button" id="bkLoad" role="menuitem">Restore from a backup file</button>
+          <button type="button" id="lockBtn" role="menuitem" hidden>Forget the owner code on this computer</button>
+        </div>
+      </div>
+      <input type="file" id="upFile" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" multiple hidden>
+      <input type="file" id="bkFile" accept=".json,application/json" hidden>
+    </div>
+  </div>
+</header>
+
+<style>
+#gate{display:none;justify-content:center;padding:clamp(24px,6vw,72px) 16px}
+html.locked #gate{display:flex}
+html.locked main,html.locked .tabs,html.locked .hacts{display:none!important}
+.gbox{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:28px clamp(20px,4vw,36px);width:min(520px,100%);box-shadow:var(--shadow)}
+.gbox svg{display:block;margin-bottom:14px}
+.gbox h2{font-size:clamp(26px,3vw,34px);line-height:1.1;margin:0 0 10px;font-weight:800}
+.gbox p{margin:0 0 14px;color:var(--mute)}
+.bigcode.req{font-size:clamp(15px,2.2vw,18px);line-height:1.6;text-align:left;word-spacing:.2em}
+.gbox input#gateCode{font:600 18px/1 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.06em;text-transform:uppercase}
+.gbox .row2{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-top:4px}
+.linkbtn{border:0;background:none;color:var(--apr);font-weight:700;padding:10px 0;min-height:44px;margin-top:6px}
+#gateErr{color:var(--warn);min-height:1.4em;margin:10px 0 0}
+</style>
+<section id="gate" aria-live="polite">
+  <div class="gbox">
+    <svg width="44" height="44" viewBox="0 0 44 44" aria-hidden="true"><rect x="8" y="19" width="28" height="21" rx="5" fill="var(--wal)"/><path d="M14 19v-5a8 8 0 0 1 16 0v5" fill="none" stroke="var(--wal)" stroke-width="4"/><circle cx="22" cy="28.5" r="3" fill="var(--apr)"/><rect x="20.6" y="29" width="2.8" height="6" rx="1.4" fill="var(--apr)"/></svg>
+    <h2>Authorization required</h2>
+    <p id="gateMsg">Checking access…</p>
+    <div id="gateReq" hidden>
+      <label class="fld">Name this computer<input id="devName" autocomplete="off" maxlength="80" placeholder="Store 14 – front counter"></label>
+      <p class="src" style="margin:0">Send this request to the main store. Once they approve it, this page opens by itself.</p>
+      <div class="bigcode req" id="devCode"></div>
+      <div class="row2"><span class="src">Computer ID <b id="devId"></b></span><button class="btn primary" type="button" id="devCopy">Copy request</button></div>
+      <p class="src" id="devWait" style="margin-top:12px">This page checks for approval every 2 minutes. <button type="button" class="linkbtn" id="devCheck" style="margin:0;padding:0;min-height:0">Check now</button></p>
+      <p id="devErr" role="alert" class="src" style="color:var(--warn)"></p>
+    </div>
+    <button type="button" class="linkbtn" id="gateOwner" hidden>Site owner? Unlock with the owner code</button>
+    <form id="gateForm" hidden autocomplete="off">
+      <label class="fld">Owner code<input id="gateCode" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ADMN-XXXX-XXXX-XXXX-XXXX"></label>
+      <div class="row2"><label class="chk"><input type="checkbox" id="gateRemember" checked> Remember on this computer</label><button class="btn primary" type="submit" id="gateGo">Unlock</button></div>
+      <p id="gateErr" role="alert"></p>
+    </form>
+    <button type="button" class="linkbtn" id="gateSetup" hidden>Set up the protected library (site owner)</button>
+  </div>
+</section>
+
+<style>
+.tabs{display:none;position:sticky;top:0;z-index:20;background:var(--bg);border-bottom:1px solid var(--line);padding:8px 12px;gap:6px;overflow-x:auto}
+.tabs button{flex:1 0 auto;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--panel);font-weight:600;padding:0 14px}
+.tabs button[aria-selected=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.15fr);gap:14px;padding:14px clamp(12px,2vw,24px);max-width:1600px;margin:0 auto}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;display:flex;flex-direction:column;height:calc(100dvh - 140px);min-height:520px;overflow:hidden}
+.ph{padding:14px 16px 10px;border-bottom:1px solid var(--line)}
+.ph h2{margin:0;font-size:20px;line-height:1.2;font-weight:800;display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.ph h2 small{font-weight:500;font-size:14px;color:var(--mute)}
+.pb{overflow:auto;flex:1;padding:6px 8px 16px}
+@media (max-width:1179px){
+  .tabs{display:flex}
+  main{grid-template-columns:minmax(0,1fr)}
+  .panel{height:auto;min-height:0;overflow:visible}
+  .pb{overflow:visible}
+  .panel[hidden-tab]{display:none}
+}
+</style>
+<nav class="tabs" role="tablist" aria-label="Views">
+  <button type="button" role="tab" id="tab-lib" aria-selected="true" data-tab="lib">Library</button>
+  <button type="button" role="tab" id="tab-list" aria-selected="false" data-tab="list">Print list <span id="tabListN"></span></button>
+  <button type="button" role="tab" id="tab-prev" aria-selected="false" data-tab="prev">Preview <span id="tabPrevN"></span></button>
+</nav>
+<main>
+
+<style>
+.search{display:flex;gap:8px;margin-top:10px}
+.search input[type=search]{flex:1;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:0 12px;font-size:16px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.chip{min-height:36px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:none;font-size:14px;font-weight:600}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chk{display:inline-flex;align-items:center;gap:6px;font-size:14px;color:var(--mute);min-height:36px}
+.chk input{width:18px;height:18px;accent-color:var(--apr)}
+.reshead{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 8px;font-size:14px;color:var(--mute)}
+.reshead button{min-height:36px;border:0;background:none;color:var(--apr);font-weight:700}
+.row{display:grid;grid-template-columns:44px minmax(0,1fr) auto;align-items:center;gap:6px;padding:4px 4px;border-radius:10px}
+.row:hover{background:var(--bg)}
+.add{width:44px;height:44px;border-radius:10px;border:1px solid var(--line);background:var(--panel);font-size:22px;line-height:1;font-weight:600;color:var(--apr)}
+.add[aria-pressed=true]{background:var(--pis);border-color:var(--pis);color:#fff;font-size:18px}
+.nm{border:0;background:none;text-align:left;padding:6px 4px;min-height:44px;display:flex;flex-direction:column;justify-content:center}
+.nm b{font-weight:600;line-height:1.25}
+.nm mark{background:light-dark(#ffe0b8,#6b3c12);color:inherit;border-radius:3px}
+.tags{display:flex;gap:4px;margin-top:3px;flex-wrap:wrap}
+.tag{font-size:12px;line-height:1;padding:3px 6px;border-radius:5px;border:1px solid var(--line);color:var(--mute)}
+.tag.on{background:var(--pis-bg);border-color:transparent;color:var(--ink)}
+.price{font-size:14px;color:var(--mute);white-space:nowrap;padding-right:6px}
+.more{display:block;margin:10px auto;min-height:44px}
+.empty{padding:24px 16px;color:var(--mute);text-align:center}
+</style>
+<section class="panel" id="p-lib" aria-labelledby="h-lib">
+  <div class="ph">
+    <h2 id="h-lib">Library <small id="libN"></small></h2>
+    <div class="search">
+      <label class="sr" for="q">Search the library</label>
+      <input type="search" id="q" placeholder="Search by name, e.g. cashew" autocomplete="off">
+    </div>
+    <div class="chips" role="group" aria-label="Show">
+      <button type="button" class="chip" data-f="all" aria-pressed="true">All</button>
+      <button type="button" class="chip" data-f="lab" aria-pressed="false">Has label</button>
+      <button type="button" class="chip" data-f="nolab" aria-pressed="false">No label</button>
+      <button type="button" class="chip" data-f="noing" aria-pressed="false">No ingredients</button>
+      <label class="chk"><input type="checkbox" id="qIng"> Search ingredients too</label>
+    </div>
+  </div>
+  <div class="pb">
+    <div class="reshead"><span id="resN"></span><button type="button" id="addAll">Add all</button></div>
+    <div id="lib" role="list"></div>
+  </div>
+</section>
+
+<style>
+.lhead{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;margin-top:10px;font-size:14px;color:var(--mute)}
+.lhead .grp{display:flex;align-items:center;gap:4px}
+.lhead button{min-height:36px;padding:0 10px;border-radius:8px;border:1px solid var(--line);background:none;font-size:13px;font-weight:600}
+.it{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 8px;padding:10px 8px;border-bottom:1px solid var(--line);align-items:center}
+.it .n{font-weight:600;line-height:1.25;border:0;background:none;text-align:left;padding:4px 0;min-height:36px}
+.it .x{width:40px;height:40px;border-radius:10px;border:0;background:none;color:var(--mute);font-size:22px}
+.it .ctl{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.tog{min-height:40px;padding:0 12px;border-radius:999px;border:1.5px solid var(--line);background:none;font-size:14px;font-weight:600;display:inline-flex;align-items:center;gap:6px}
+.tog::before{content:"";width:14px;height:14px;border-radius:4px;border:1.5px solid currentColor;opacity:.6}
+.tog[aria-pressed=true]{background:var(--pis-bg);border-color:var(--pis)}
+.tog[aria-pressed=true]::before{background:var(--pis);border-color:var(--pis);opacity:1;box-shadow:inset 0 0 0 2px var(--pis-bg)}
+.tog.missing{border-style:dashed;color:var(--mute)}
+.tog.missing::before{display:none}
+.qty{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:999px;margin-left:auto}
+.qty button{width:40px;height:40px;border:0;background:none;font-size:18px;font-weight:700}
+.qty span{min-width:28px;text-align:center;font-size:14px;font-weight:600}
+.hint{font-size:12px;color:var(--mute)}
+</style>
+<section class="panel" id="p-list" aria-labelledby="h-list">
+  <div class="ph">
+    <h2 id="h-list">Print list <small id="listN">empty</small></h2>
+    <div class="lhead">
+      <span class="grp">Labels <button type="button" data-all="label" data-v="1">All on</button><button type="button" data-all="label" data-v="0">All off</button></span>
+      <span class="grp">Ingredients <button type="button" data-all="ing" data-v="1">All on</button><button type="button" data-all="ing" data-v="0">All off</button></span>
+      <span class="grp"><button type="button" id="sortAZ">Sort A–Z</button><button type="button" id="clearList">Clear</button></span>
+    </div>
+  </div>
+  <div class="pb"><div id="list"></div></div>
+</section>
+
+<style>
+.sets{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px 10px;margin-top:10px}
+.sets label{display:flex;flex-direction:column;font-size:13px;color:var(--mute);gap:3px}
+.sets select{min-height:40px;border-radius:8px;border:1px solid var(--line);background:var(--bg);padding:0 8px;font-size:16px;color:var(--ink)}
+.sets .chk{flex-direction:row;align-items:center;color:var(--ink);font-size:14px}
+.go{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-top:8px}
+details#layout{margin-top:10px;border-top:1px solid var(--line);padding-top:4px}
+details#layout summary{min-height:40px;display:flex;align-items:center;gap:8px;cursor:pointer;font-size:14px;color:var(--mute);list-style:none}
+details#layout summary::-webkit-details-marker{display:none}
+details#layout summary::before{content:"";width:8px;height:8px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(-45deg);margin:0 4px 0 2px;transition:transform .15s}
+details#layout[open] summary::before{transform:rotate(45deg)}
+details#layout summary{flex-wrap:wrap;row-gap:0}
+details#layout summary b{color:var(--ink);font-weight:700;white-space:nowrap}
+.sum{font-size:14px;color:var(--mute);line-height:1.3}
+.sum b{display:block;font-size:30px;line-height:1.05;color:var(--ink);font-weight:800}
+#sheets{display:flex;flex-direction:column;align-items:center;gap:14px;padding:12px 4px}
+.sheetwrap{position:relative;box-shadow:var(--shadow);background:var(--sheet)}
+.sheetwrap .pg{position:absolute;left:4px;top:-2px;transform:translateY(-100%);font-size:12px;color:var(--mute)}
+.sheet{position:absolute;left:0;top:0;transform-origin:0 0;background:#fff;color:#000;overflow:hidden}
+.card{position:absolute;box-sizing:border-box;font-family:Arial,"Liberation Sans",Helvetica,sans-serif;color:#000;line-height:1.149;overflow:hidden}
+.card p{margin:0;overflow-wrap:break-word}
+.card.lb{display:flex;flex-direction:column;justify-content:center}
+.cut-dashed .card{border:1px dashed #8c8c8c}.cut-solid .card{border:1px solid #8c8c8c}.cut-none .card{border:1px solid transparent}
+#measure{position:absolute;left:-9999px;top:0;visibility:hidden}
+#measure .card{position:static}
+.note{font-size:13px;color:var(--mute);text-align:center;margin:4px 0 0}
+</style>
+<section class="panel" id="p-prev" aria-labelledby="h-prev">
+  <div class="ph">
+    <h2 id="h-prev">Print preview <small id="prevN"></small></h2>
+    <div class="go">
+      <div class="sum" id="sum"><b>0 sheets</b>Add items to the print list</div>
+      <button class="btn primary" id="makeDoc" type="button" disabled>Create Word file</button>
+    </div>
+    <details id="layout"><summary id="layoutSum">Page layout</summary>
+      <div class="sets">
+      <label>Paper<select id="s-paper"><option value="letter">Letter 8.5 × 11 in</option><option value="a4">A4</option></select></label>
+      <label>Page margins<select id="s-margin"><option value="0.25">0.25 in</option><option value="0.4">0.4 in</option><option value="0.5">0.5 in</option><option value="0.75">0.75 in</option></select></label>
+      <label>Space between cards<select id="s-gap"><option value="0">None (shared cut)</option><option value="0.1">0.1 in</option><option value="0.15">0.15 in</option><option value="0.25">0.25 in</option></select></label>
+      <label>Cut lines<select id="s-cut"><option value="dashed">Dashed</option><option value="solid">Solid</option><option value="none">None</option></select></label>
+      <label>Labels per row<select id="s-lcols"><option value="2">2</option><option value="3">3</option><option value="4">4</option></select></label>
+      <label>Label height<select id="s-lh"><option value="0">Fit text</option><option value="0.75">0.75 in</option><option value="1">1 in</option><option value="1.25">1.25 in</option></select></label>
+      <label>Ingredient cards per row<select id="s-icols"><option value="2">2</option><option value="3">3</option><option value="4">4</option></select></label>
+      <label>Print order<select id="s-order"><option value="lf">Labels first</option><option value="if">Ingredients first</option></select></label>
+      <label class="chk"><input type="checkbox" id="s-price"> Show prices</label>
+      <label class="chk"><input type="checkbox" id="s-fit"> Shrink labels to fit</label>
+    </div>
+    </details>
+  </div>
+  <div class="pb">
+    <div id="sheets"></div>
+    <p class="note">Preview is close to how Word lays it out; a card may shift slightly in Word.</p>
+  </div>
+</section>
+</main>
+<div id="measure" aria-hidden="true"></div>
+
+<style>
+dialog{border:0;border-radius:18px;padding:0;background:var(--panel);color:var(--ink);width:min(760px,calc(100vw - 20px));max-height:calc(100dvh - 20px);box-shadow:0 20px 60px rgba(0,0,0,.4)}
+dialog::backdrop{background:rgba(20,12,6,.55)}
+.dh{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:16px 18px 6px}
+.dh h3{margin:0;font-size:22px;font-weight:800;line-height:1.15}
+.db{padding:6px 18px 12px;overflow:auto;max-height:calc(100dvh - 170px)}
+.df{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;padding:12px 18px 16px;border-top:1px solid var(--line)}
+.df .left{margin-right:auto}
+.fld{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--mute);margin:8px 0 14px}
+.fld input{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:0 12px;font-size:16px;color:var(--ink)}
+.edblk{margin:10px 0 18px}
+.edtop{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:8px}
+.edtop h4{margin:0 8px 0 0;font-size:16px;font-weight:800}
+.tb{min-width:40px;height:40px;border-radius:8px;border:1px solid var(--line);background:var(--bg);font-weight:700;font-size:15px;padding:0 10px}
+.tb.txt{font-weight:600;font-size:13px}
+.stage{background:light-dark(#efe8dc,#110d09);border-radius:12px;padding:16px;display:flex;justify-content:center;overflow:auto}
+.ed{background:#fff;color:#000;font-family:Arial,"Liberation Sans",Helvetica,sans-serif;line-height:1.149;border:1px dashed #8c8c8c;zoom:1.45;outline:none;cursor:text}
+.ed:focus{border-color:var(--apr);border-style:solid}
+.ed p{margin:0;overflow-wrap:break-word}
+.ed.lb{display:flex;flex-direction:column;justify-content:center}
+.src{font-size:13px;color:var(--mute)}
+.confirm{display:none;align-items:center;gap:8px;font-size:14px;color:var(--warn);font-weight:600}
+.confirm.on{display:flex}
+.btn.danger{color:var(--warn)}
+.imp-sum{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;margin:10px 0}
+.imp-sum div{background:var(--bg);border-radius:10px;padding:10px 12px;font-size:13px;color:var(--mute)}
+.imp-sum b{display:block;font-size:24px;color:var(--ink);line-height:1.1}
+.imp-opts{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;font-size:14px;margin:8px 0}
+.imp-opts select{min-height:40px;border-radius:8px;border:1px solid var(--line);background:var(--bg);padding:0 8px;font-size:16px;color:var(--ink)}
+.imp-files{font-size:14px;color:var(--mute);margin:0}
+table.prev{width:100%;border-collapse:collapse;font-size:14px}
+table.prev th,table.prev td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+table.prev th{font-size:12px;color:var(--mute);font-weight:600}
+.st{font-size:12px;font-weight:700;padding:2px 6px;border-radius:5px;background:var(--bg);white-space:nowrap}
+.st.new{background:var(--pis-bg)}
+.st.update{background:light-dark(#ffe6cf,#4a2a10)}
+.bar{height:10px;border-radius:999px;background:var(--bg);overflow:hidden;margin:10px 0 4px}
+.bar i{display:block;height:100%;width:0;background:var(--pis);transition:width .2s}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 14px;border-radius:12px;display:flex;gap:12px;align-items:center;z-index:50;max-width:calc(100vw - 24px);box-shadow:0 8px 24px rgba(0,0,0,.3)}
+.toast button{background:none;border:0;color:var(--apr);font-weight:800;min-height:36px}
+.drop{position:fixed;inset:0;background:rgba(59,36,22,.7);color:#fff;display:none;align-items:center;justify-content:center;font-size:28px;font-weight:800;z-index:60;pointer-events:none}
+.drop.on{display:flex}
+</style>
+<dialog id="ed" aria-labelledby="edTitle">
+  <div class="dh"><h3 id="edTitle">Edit item</h3><button class="btn quiet" type="button" data-close>Close</button></div>
+  <div class="db">
+    <p class="src" id="edRo" hidden>View only on this computer. Changes are saved from the store that edits the library. For a one-off fix, edit the Word file after you create it.</p>
+    <label class="fld">Item name (used for search)<input id="edName" autocomplete="off"></label>
+    <div class="edblk">
+      <div class="edtop"><h4>Label</h4>
+        <button class="tb" type="button" data-cmd="bold" data-t="lab" title="Bold"><b>B</b></button>
+        <button class="tb" type="button" data-cmd="italic" data-t="lab" title="Italic"><i>I</i></button>
+        <button class="tb" type="button" data-cmd="smaller" data-t="lab" title="Smaller text">A−</button>
+        <button class="tb" type="button" data-cmd="bigger" data-t="lab" title="Bigger text">A+</button>
+        <button class="tb txt" type="button" data-cmd="left" data-t="lab">Left</button>
+        <button class="tb txt" type="button" data-cmd="center" data-t="lab">Center</button>
+        <button class="tb txt" type="button" data-cmd="fit" data-t="lab">Fit to card</button>
+        <button class="tb txt" type="button" id="labReset">Make from name</button>
+        <button class="tb txt" type="button" id="labRemove">Remove label</button>
+      </div>
+      <p class="src" id="labNote"></p>
+      <div class="stage"><div class="ed lb" id="edLab" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Label text"></div></div>
+    </div>
+    <div class="edblk">
+      <div class="edtop"><h4>Ingredients card</h4>
+        <button class="tb" type="button" data-cmd="bold" data-t="ing" title="Bold"><b>B</b></button>
+        <button class="tb" type="button" data-cmd="italic" data-t="ing" title="Italic"><i>I</i></button>
+        <button class="tb" type="button" data-cmd="smaller" data-t="ing" title="Smaller text">A−</button>
+        <button class="tb" type="button" data-cmd="bigger" data-t="ing" title="Bigger text">A+</button>
+        <button class="tb txt" type="button" data-cmd="left" data-t="ing">Left</button>
+        <button class="tb txt" type="button" data-cmd="center" data-t="ing">Center</button>
+        <button class="tb txt" type="button" data-cmd="justify" data-t="ing">Justify</button>
+        <button class="tb txt" type="button" id="ingAdd">Start from template</button>
+        <button class="tb txt" type="button" id="ingRemove">Remove ingredients</button>
+      </div>
+      <p class="src" id="ingNote"></p>
+      <div class="stage"><div class="ed" id="edIng" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Ingredients card text"></div></div>
+    </div>
+  </div>
+  <div class="df">
+    <div class="left">
+      <button class="btn danger" type="button" id="edDel">Delete item</button>
+      <span class="confirm" id="edDelC">Delete for good? <button class="btn danger" type="button" id="edDelYes">Yes, delete</button><button class="btn" type="button" id="edDelNo">No</button></span>
+    </div>
+    <button class="btn" type="button" data-close>Cancel</button>
+    <button class="btn primary" type="button" id="edSave">Save</button>
+  </div>
+</dialog>
+
+<dialog id="imp" aria-labelledby="impTitle">
+  <div class="dh"><h3 id="impTitle">Add from Word files</h3><button class="btn quiet" type="button" id="impX">Close</button></div>
+  <div class="db">
+    <p class="imp-files" id="impFiles"></p>
+    <div class="imp-opts">
+      <label>Read each section as <select id="impAs"><option value="">Work it out (labels or ingredients)</option><option value="label">Labels</option><option value="ing">Ingredient cards</option></select></label>
+      <label class="chk"><input type="checkbox" id="impTidy" checked> Tidy spaces around commas</label>
+      <label class="chk"><input type="checkbox" id="impRep" checked> Replace text that changed</label>
+    </div>
+    <div class="imp-sum" id="impSum"></div>
+    <div id="impProg" hidden><div class="bar"><i id="impBar"></i></div><p class="src" id="impProgT"></p></div>
+    <table class="prev"><thead><tr><th>Section name</th><th>Type</th><th>What happens</th></tr></thead><tbody id="impRows"></tbody></table>
+  </div>
+  <div class="df"><button class="btn" type="button" id="impCancel">Cancel</button><button class="btn primary" type="button" id="impGo">Add to library</button></div>
+</dialog>
+
+<dialog id="gh" aria-labelledby="ghTitle">
+  <div class="dh"><h3 id="ghTitle">Edit the shared library from this computer</h3><button class="btn quiet" type="button" data-close>Close</button></div>
+  <div class="db">
+    <p>When this computer saves a change, it goes into <b>library.json</b> in your GitHub repository. Every store picks it up when its page opens, and checks again every 10 minutes.</p>
+    <label class="fld">Repository<input id="ghRepo" autocomplete="off" spellcheck="false" placeholder="your-username/label-maker"></label>
+    <label class="fld">Access key (fine-grained personal access token)<input id="ghToken" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_…"></label>
+    <p class="src">The key is kept in this browser only. Anyone using this browser can change the library, so connect only the computers at the store that does the editing.</p>
+    <p class="src" id="ghMsg" role="status" aria-live="polite"></p>
+  </div>
+  <div class="df"><button class="btn danger left" id="ghOff" type="button">Make this computer view only</button><button class="btn" type="button" data-close>Cancel</button><button class="btn primary" id="ghSave" type="button">Check and connect</button></div>
+</dialog>
+
+<style>
+.radio{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:1px solid var(--line);border-radius:12px;margin:8px 0;color:var(--ink)}
+.radio input{width:20px;height:20px;margin-top:2px;accent-color:var(--apr)}
+.radio span small{display:block;color:var(--mute);font-size:13px}
+.warn{background:light-dark(#fff1e4,#3a2414);border-radius:10px;padding:10px 12px;font-size:14px;color:var(--ink);margin:8px 0}
+.bigcode{font:700 clamp(20px,3.4vw,28px)/1.2 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.04em;background:var(--bg);border-radius:12px;padding:16px;text-align:center;margin:12px 0;user-select:all;overflow-wrap:anywhere}
+.acc-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.acc-n b{display:block;font-weight:600}
+.acc-n code,#accOwner{font:600 14px/1.4 ui-monospace,Menlo,Consolas,monospace;color:var(--mute);user-select:all}
+.acc-b{display:flex;gap:6px;flex-wrap:wrap}
+.acc-c{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:14px;color:var(--warn);font-weight:600}
+.tb.danger{color:var(--warn)}
+#accForm{margin:10px 0 6px}
+#accForm textarea{width:100%;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:10px 12px;font:15px/1.4 ui-monospace,Menlo,Consolas,monospace;color:var(--ink);resize:vertical}
+#accForm input{flex:1 1 220px;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:0 12px;font-size:16px;color:var(--ink)}
+</style>
+<dialog id="setup" aria-labelledby="suTitle">
+  <div class="dh"><h3 id="suTitle">Protect the library with access codes</h3><button class="btn quiet" type="button" data-close>Close</button></div>
+  <div class="db" id="suForm">
+    <p>The library is locked with encryption before it’s saved to GitHub, so only people with an access code can read it. You’ll get an owner code. With it you approve each store computer, one by one.</p>
+    <label class="fld">Repository<input id="suRepo" autocomplete="off" spellcheck="false" placeholder="your-username/label-maker"></label>
+    <label class="fld">GitHub access key (fine-grained personal access token)<input id="suToken" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_…"></label>
+    <p class="src" style="margin:0 0 4px">Start the protected library with:</p>
+    <label class="radio" id="suHasRepo"><input type="radio" name="suSrc" value="repo"><span>The unprotected library already in this repository <small id="suRepoN"></small></span></label>
+    <label class="radio"><input type="radio" name="suSrc" value="file"><span>A library backup file from this computer <small>The .json backup file. Choose it here; don’t upload it to GitHub.</small><input type="file" id="suFile" accept=".json,application/json" style="margin-top:8px"><small id="suFileInfo"></small></span></label>
+    <label class="radio"><input type="radio" name="suSrc" value="empty"><span>Nothing for now <small>Add items later from your Word files.</small></span></label>
+    <p class="warn" id="suWarn" hidden>The unprotected library.json stays readable in this repository’s history. For full protection, start a new repository without that file and set it up from the backup file instead.</p>
+    <p class="src" id="suMsg" role="status" aria-live="polite"></p>
+    <div class="df" style="padding:12px 0 0;border:0"><button class="btn" type="button" data-close>Cancel</button><button class="btn primary" id="suGo" type="button">Protect the library</button></div>
+  </div>
+  <div class="db" id="suDone" hidden>
+    <p><b>The library is protected.</b> This is your owner code. It lets you approve and remove computers, so keep it somewhere safe, such as a password manager or a sealed note in the office. If it’s lost, you’ll need to set up the library again from a backup.</p>
+    <div class="bigcode" id="suCode"></div>
+    <p class="src">This computer is unlocked with the owner code. Next, open the link on each store computer, and approve its request in <b>More → Approved computers</b>.</p>
+    <div class="df" style="padding:12px 0 0;border:0"><button class="btn" type="button" id="suCopy">Copy code</button><button class="btn primary" type="button" id="suOk">Done</button></div>
+  </div>
+</dialog>
+
+<dialog id="acc" aria-labelledby="accTitle">
+  <div class="dh"><h3 id="accTitle">Approved computers <small class="src" id="accN"></small></h3><button class="btn quiet" type="button" data-close>Close</button></div>
+  <div class="db">
+    <p class="src">Each store computer asks for access with its own request. An approval works only on the computer that made the request, so it can’t be copied or shared. Removing a computer re-locks the library with a new key, and that computer is locked out at its next check, within 10 minutes.</p>
+    <p class="warn" id="accNeedKey" hidden>To approve or remove computers, this computer also needs the GitHub access key. Use More → Connect this computer to edit.</p>
+    <form id="accForm">
+      <label class="fld">Paste the request a store sent you<textarea id="accReq" rows="4" spellcheck="false" placeholder="Label maker access request&#10;Computer: …&#10;Request code: …"></textarea></label>
+      <p class="src" id="accPreview" role="status"></p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><label class="sr" for="accName">Computer name</label><input id="accName" placeholder="Computer name, e.g. Store 14 – front counter" autocomplete="off" maxlength="80"><button class="btn primary" type="submit" id="accGo">Approve this computer</button></div>
+    </form>
+    <p class="src" id="accMsg" role="status" aria-live="polite"></p>
+    <div id="accList"></div>
+    <p class="src" style="margin-top:14px">Owner code: <code id="accOwner"></code> <button type="button" class="tb txt" id="accOwnerCopy">Copy</button></p>
+  </div>
+</dialog>
+
+<div class="drop" id="drop">Drop Word files to add them</div>
+<div id="toastHost" aria-live="polite"></div>
+
+<script src="jszip.min.js"></script>
+<script src="core.js"></script>
+<script src="keys.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
